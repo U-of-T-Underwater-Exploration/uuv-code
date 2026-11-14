@@ -12,6 +12,8 @@ with serial.Serial("/dev/ttyAMA1", 115200, timeout=1) as uart:
         uart.write(message)
         received = uart.read(len(message))
 
+        print("RECEIVED MESSAGE: ", received)
+
         if received == message:
             print(f"Test {count}: PASS")
         else:
