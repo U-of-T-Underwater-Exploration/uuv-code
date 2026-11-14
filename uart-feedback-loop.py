@@ -1,7 +1,7 @@
 import serial
 import time
 
-with serial.Serial("/dev/ttyAMA1", 115200, timeout=1) as uart:
+with serial.Serial("/dev/ttyS0", 115200, timeout=1) as uart:
 
     count = 0
 
