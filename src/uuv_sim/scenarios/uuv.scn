@@ -1,0 +1,257 @@
+<?xml version="1.0"?>
+<!--
+  UTUX UUV - Stonefish scenario (first draft).
+  Spec: Task-Tracker/new_nodes/simulation/stonefish_simulator.md
+
+  Stonefish conventions (different from ROS!):
+    world frame = NED (z points DOWN), body frame = x forward, y starboard, z down (FRD).
+    Everything below is in metres / radians.
+  All file paths are relative to the `simulation_data` launch argument (= this package's share dir).
+
+  TODO markers = values that are placeholders until we get real numbers from the mech team.
+-->
+<scenario>
+	<environment>
+		<ned latitude="43.66" longitude="-79.39"/>
+		<ocean>
+			<water density="1000.0"/>  <!-- fresh water (pool) -->
+		</ocean>
+		<atmosphere>
+			<sun azimuth="20.0" elevation="50.0"/>
+		</atmosphere>
+	</environment>
+
+	<materials>
+		<material name="Neutral" density="1000.0" restitution="0.5"/>
+		<material name="Rock" density="3000.0" restitution="0.8"/>
+		<friction_table>
+			<friction material1="Neutral" material2="Neutral" static="0.5" dynamic="0.2"/>
+			<friction material1="Neutral" material2="Rock" static="0.2" dynamic="0.1"/>
+			<friction material1="Rock" material2="Rock" static="0.9" dynamic="0.7"/>
+		</friction_table>
+	</materials>
+
+	<looks>
+		<look name="hull" rgb="0.9 0.9 0.9" roughness="0.4" metalness="0.1"/>
+		<look name="propeller" rgb="0.2 0.2 0.2" roughness="0.3"/>
+		<look name="seabed" rgb="0.7 0.7 0.5" roughness="0.9"/>
+	</looks>
+
+	<!-- Pool floor 4 m below the surface, so the DVL has something to measure. -->
+	<static name="Seabed" type="plane">
+		<material name="Rock"/>
+		<look name="seabed"/>
+		<world_transform xyz="0.0 0.0 4.0" rpy="0.0 0.0 0.0"/>
+	</static>
+
+	<robot name="uuv" fixed="false" self_collisions="false">
+		<!-- ===== Body ===== -->
+		<base_link name="base_link" type="model" physics="submerged" buoyant="true">
+			<physical>
+				<mesh filename="meshes/uuv_hull_physics.obj" scale="1.0"/>
+				<origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 0.0"/>
+			</physical>
+			<visual>
+				<mesh filename="meshes/uuv_hull_visual.obj" scale="1.0"/>
+				<origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 0.0"/>
+			</visual>
+			<material name="Neutral"/>
+			<look name="hull"/>
+			<!-- TODO(mech): full-robot mass, CG and principal inertia from the SolidWorks ASSEMBLY.
+			     Physics mesh displaces ~30.7 L -> ~30.7 kg of buoyancy in fresh water,
+			     so 30.0 kg makes the robot slightly positively buoyant. -->
+			<mass value="30.0"/>
+			<!-- <cg xyz="0.0 0.0 0.02" rpy="0 0 0"/>   CG below centre = stable in roll/pitch -->
+			<!-- <inertia xyz="Ixx Iyy Izz"/> -->
+		</base_link>
+
+		<!-- ===== Thrusters =====
+		     Copied from uuv_motion_converter/config/params.yaml (thruster_0 ... thruster_7, in that order).
+		     params.yaml is in ROS base_link (x fwd, y LEFT, z UP), so here y and z are negated.
+		     Stonefish pushes along the thruster's local +x: vertical -> pitch +90 deg (x -> up),
+		     vectored -> yaw +/-45 deg.
+		     Scenario index -> hardware id:  0->5  1->1  2->2  3->3  4->4  5->0  6->6  7->7
+		     (sim_bridge must reorder /thruster/command into this order before /sim/thrusters.)
+		     TODO(mech): params.yaml offsets (+/-0.5 m, +/-1.0 m) are larger than the 0.69 m hull -
+		     confirm the real thruster positions and fix params.yaml AND this file together.
+		     Thrust curve: normalized setpoint -1..1 mapped straight to newtons (approx. Blue Robotics T200 @ 16 V).
+		     TODO: confirm thruster model/voltage and replace with the datasheet curve. -->
+
+		<actuator name="thruster_0" type="thruster">
+			<link name="base_link"/>
+			<origin xyz="0.5 -0.5 0.0" rpy="0.0 1.5708 0.0"/>
+			<specs max_setpoint="1.0" inverted_setpoint="false" normalized_setpoint="true"/>
+			<propeller diameter="0.076" right="true">
+				<mesh filename="meshes/propeller.obj" scale="0.4"/>
+				<material name="Neutral"/>
+				<look name="propeller"/>
+			</propeller>
+			<rotor_dynamics type="zero_order"/>
+			<thrust_model type="linear_interpolation">
+				<input value="-1.0 -0.5 -0.1 0.0 0.1 0.5 1.0"/>
+				<output value="-40.0 -12.0 0.0 0.0 0.0 14.0 51.0"/>
+			</thrust_model>
+		</actuator>
+
+		<actuator name="thruster_1" type="thruster">
+			<link name="base_link"/>
+			<origin xyz="0.5 0.5 0.0" rpy="0.0 1.5708 0.0"/>
+			<specs max_setpoint="1.0" inverted_setpoint="false" normalized_setpoint="true"/>
+			<propeller diameter="0.076" right="true">
+				<mesh filename="meshes/propeller.obj" scale="0.4"/>
+				<material name="Neutral"/>
+				<look name="propeller"/>
+			</propeller>
+			<rotor_dynamics type="zero_order"/>
+			<thrust_model type="linear_interpolation">
+				<input value="-1.0 -0.5 -0.1 0.0 0.1 0.5 1.0"/>
+				<output value="-40.0 -12.0 0.0 0.0 0.0 14.0 51.0"/>
+			</thrust_model>
+		</actuator>
+
+		<actuator name="thruster_2" type="thruster">
+			<link name="base_link"/>
+			<origin xyz="-0.5 0.5 0.0" rpy="0.0 1.5708 0.0"/>
+			<specs max_setpoint="1.0" inverted_setpoint="false" normalized_setpoint="true"/>
+			<propeller diameter="0.076" right="true">
+				<mesh filename="meshes/propeller.obj" scale="0.4"/>
+				<material name="Neutral"/>
+				<look name="propeller"/>
+			</propeller>
+			<rotor_dynamics type="zero_order"/>
+			<thrust_model type="linear_interpolation">
+				<input value="-1.0 -0.5 -0.1 0.0 0.1 0.5 1.0"/>
+				<output value="-40.0 -12.0 0.0 0.0 0.0 14.0 51.0"/>
+			</thrust_model>
+		</actuator>
+
+		<actuator name="thruster_3" type="thruster">
+			<link name="base_link"/>
+			<origin xyz="-0.5 -0.5 0.0" rpy="0.0 1.5708 0.0"/>
+			<specs max_setpoint="1.0" inverted_setpoint="false" normalized_setpoint="true"/>
+			<propeller diameter="0.076" right="true">
+				<mesh filename="meshes/propeller.obj" scale="0.4"/>
+				<material name="Neutral"/>
+				<look name="propeller"/>
+			</propeller>
+			<rotor_dynamics type="zero_order"/>
+			<thrust_model type="linear_interpolation">
+				<input value="-1.0 -0.5 -0.1 0.0 0.1 0.5 1.0"/>
+				<output value="-40.0 -12.0 0.0 0.0 0.0 14.0 51.0"/>
+			</thrust_model>
+		</actuator>
+
+		<actuator name="thruster_4" type="thruster">
+			<link name="base_link"/>
+			<origin xyz="1.0 -1.0 0.0" rpy="0.0 0.0 0.7854"/>
+			<specs max_setpoint="1.0" inverted_setpoint="false" normalized_setpoint="true"/>
+			<propeller diameter="0.076" right="true">
+				<mesh filename="meshes/propeller.obj" scale="0.4"/>
+				<material name="Neutral"/>
+				<look name="propeller"/>
+			</propeller>
+			<rotor_dynamics type="zero_order"/>
+			<thrust_model type="linear_interpolation">
+				<input value="-1.0 -0.5 -0.1 0.0 0.1 0.5 1.0"/>
+				<output value="-40.0 -12.0 0.0 0.0 0.0 14.0 51.0"/>
+			</thrust_model>
+		</actuator>
+
+		<actuator name="thruster_5" type="thruster">
+			<link name="base_link"/>
+			<origin xyz="1.0 1.0 0.0" rpy="0.0 0.0 -0.7854"/>
+			<specs max_setpoint="1.0" inverted_setpoint="false" normalized_setpoint="true"/>
+			<propeller diameter="0.076" right="true">
+				<mesh filename="meshes/propeller.obj" scale="0.4"/>
+				<material name="Neutral"/>
+				<look name="propeller"/>
+			</propeller>
+			<rotor_dynamics type="zero_order"/>
+			<thrust_model type="linear_interpolation">
+				<input value="-1.0 -0.5 -0.1 0.0 0.1 0.5 1.0"/>
+				<output value="-40.0 -12.0 0.0 0.0 0.0 14.0 51.0"/>
+			</thrust_model>
+		</actuator>
+
+		<actuator name="thruster_6" type="thruster">
+			<link name="base_link"/>
+			<origin xyz="-1.0 1.0 0.0" rpy="0.0 0.0 0.7854"/>
+			<specs max_setpoint="1.0" inverted_setpoint="false" normalized_setpoint="true"/>
+			<propeller diameter="0.076" right="true">
+				<mesh filename="meshes/propeller.obj" scale="0.4"/>
+				<material name="Neutral"/>
+				<look name="propeller"/>
+			</propeller>
+			<rotor_dynamics type="zero_order"/>
+			<thrust_model type="linear_interpolation">
+				<input value="-1.0 -0.5 -0.1 0.0 0.1 0.5 1.0"/>
+				<output value="-40.0 -12.0 0.0 0.0 0.0 14.0 51.0"/>
+			</thrust_model>
+		</actuator>
+
+		<actuator name="thruster_7" type="thruster">
+			<link name="base_link"/>
+			<origin xyz="-1.0 -1.0 0.0" rpy="0.0 0.0 -0.7854"/>
+			<specs max_setpoint="1.0" inverted_setpoint="false" normalized_setpoint="true"/>
+			<propeller diameter="0.076" right="true">
+				<mesh filename="meshes/propeller.obj" scale="0.4"/>
+				<material name="Neutral"/>
+				<look name="propeller"/>
+			</propeller>
+			<rotor_dynamics type="zero_order"/>
+			<thrust_model type="linear_interpolation">
+				<input value="-1.0 -0.5 -0.1 0.0 0.1 0.5 1.0"/>
+				<output value="-40.0 -12.0 0.0 0.0 0.0 14.0 51.0"/>
+			</thrust_model>
+		</actuator>
+
+		<!-- ===== Sensors =====
+		     Note: stonefish_ros2 sets frame_id = "<robot>/<sensor name>", e.g. "uuv/imu_link",
+		     not "imu_link". sim_bridge must rewrite frame_id (a launch remap cannot).
+		     Offsets: URDF imu_link is at (0.15, 0, 0) via fc_link; baro_ext_link at origin.
+		     URDF has no dvl_link / sonar_link yet (see changes_to_existing/uuv_urdf.md). -->
+
+		<sensor name="imu_link" type="imu" rate="100.0">
+			<link name="base_link"/>
+			<origin xyz="0.15 0.0 0.0" rpy="0.0 0.0 0.0"/>
+			<noise angle="0.001" angular_velocity="0.001" linear_acceleration="0.01"/>
+			<history samples="1"/>
+			<ros_publisher topic="/sim/imu"/>
+		</sensor>
+
+		<sensor name="baro_ext_link" type="pressure" rate="20.0">
+			<link name="base_link"/>
+			<origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 0.0"/>
+			<noise pressure="5.0"/>
+			<history samples="1"/>
+			<ros_publisher topic="/sim/pressure"/>
+		</sensor>
+
+		<!-- TODO: real DVL mount position (placeholder: centre, bottom of hull, looking down). -->
+		<sensor name="dvl_link" type="dvl" rate="10.0">
+			<link name="base_link"/>
+			<origin xyz="0.0 0.0 0.1" rpy="3.1416 0.0 0.0"/>
+			<specs beam_angle="22.5"/>
+			<range velocity="3.0 3.0 3.0" altitude_min="0.05" altitude_max="50.0"/>
+			<noise velocity="0.001" altitude="0.001"/>
+			<history samples="1"/>
+			<ros_publisher topic="/sim/dvl" altitude_topic="/sim/dvl/altitude"/>
+		</sensor>
+
+		<!-- Ground truth, for scoring only (NED). -->
+		<sensor name="odom" type="odometry" rate="50.0">
+			<link name="base_link"/>
+			<origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 0.0"/>
+			<history samples="1"/>
+			<ros_publisher topic="/sim/odometry"/>
+		</sensor>
+
+		<!-- TODO: mechanical scanning imaging sonar (type="msis") -> /sim/sonar, frame sonar_link. -->
+
+		<ros_subscriber thrusters="/sim/thrusters"/>
+		<ros_base_link_transform publish="true"/>
+
+		<!-- Start 1 m below the surface (NED: +z is down). -->
+		<world_transform xyz="0.0 0.0 1.0" rpy="0.0 0.0 0.0"/>
+	</robot>
+</scenario>

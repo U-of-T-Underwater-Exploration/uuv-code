@@ -1,0 +1,50 @@
+FROM ros:humble-ros-base-jammy
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# 1. Development tools and Stonefish Core dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    curl \
+    build-essential \
+    cmake \
+    python3-colcon-common-extensions \
+    python3-rosdep \
+    mesa-utils \
+    x11-apps \
+    libglm-dev \
+    libsdl2-dev \
+    libfreetype6-dev \
+    libgl-dev \
+    libglx-dev \
+    libopengl-dev \
+    libpcl-dev \
+    ros-humble-pcl-conversions \
+    ros-humble-image-transport \
+    ros-humble-tf2 \
+    ros-humble-tf2-ros \
+    ros-humble-rosidl-default-generators \
+    ros-humble-rosidl-default-runtime \
+    ros-humble-ros2launch \
+    && rm -rf /var/lib/apt/lists/*
+
+# 2. Clone a fixed version of Stonefish Core
+ARG STONEFISH_COMMIT=b21eb8e194c570ff2f61e91aeffb38d73dc25f42
+
+RUN git clone https://github.com/patrykcieslak/stonefish.git /opt/stonefish-src \
+    && cd /opt/stonefish-src \
+    && git checkout "${STONEFISH_COMMIT}"
+
+# 3. Build and install Stonefish Core
+RUN cmake -S /opt/stonefish-src \
+          -B /opt/stonefish-src/build \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_INSTALL_PREFIX=/usr/local \
+    && cmake --build /opt/stonefish-src/build -j 4 \
+    && cmake --install /opt/stonefish-src/build \
+    && ldconfig
+
+# 4. ROS 2 environment
+WORKDIR /workspace
+
+CMD ["/bin/bash"]

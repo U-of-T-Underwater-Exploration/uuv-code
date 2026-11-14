@@ -1,0 +1,27 @@
+services:
+  stonefish:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: stonefish-humble:dev
+    container_name: stonefish-dev
+
+    network_mode: host
+    ipc: host
+
+    gpus: all
+
+    environment:
+      - DISPLAY=${DISPLAY}
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=graphics,utility,compute,display
+      - QT_X11_NO_MITSHM=1
+
+    volumes:
+      - ../ws:/workspace
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+
+    stdin_open: true
+    tty: true
+
+    command: sleep infinity
