@@ -31,10 +31,19 @@ public:
 
         last_msg_time_ = now();
         start_time_ = last_msg_time_;
+        openRawCsv();
         RCLCPP_INFO(get_logger(), "DVL profiler started.");
     }
 
-    ~DvlProfilerNode() override { writeReport(); }
+    ~DvlProfilerNode() override
+    {
+        writeReport();
+        if (raw_csv_.is_open()) {
+            raw_csv_.close();
+            RCLCPP_INFO(get_logger(), "Wrote %lu rows to dvl_raw.csv in the current working directory.",
+                        static_cast<unsigned long>(sample_count_));
+        }
+    }
 
 private:
     // Online statistics avoid storing every sample in memory.
@@ -102,6 +111,44 @@ private:
         field_stats_[name].update(value);
     }
 
+    void openRawCsv()
+    {
+        raw_csv_.open("dvl_raw.csv");
+        if (!raw_csv_.is_open()) {
+            RCLCPP_ERROR(get_logger(),
+                         "Could not open dvl_raw.csv in the current working directory; "
+                         "raw samples will not be logged.");
+            return;
+        }
+        raw_csv_ << "receive_time_s,device_timestamp_ms,flags,delta_time_s,latency_s,"
+                    "vel_x_mps,vel_y_mps,vel_z_mps,vel_z1_mps,vel_z2_mps,"
+                    "unc_x_mps,unc_y_mps,unc_z_mps,unc_z1_mps,unc_z2_mps,"
+                    "dist_z_m,dist_z1_m,dist_z2_m\n";
+        raw_csv_ << std::setprecision(10);
+    }
+
+    void writeRawRow(const rclcpp::Time &receive_time,
+                     const uuv_msgs::msg::KoggerDvlVel &msg)
+    {
+        if (!raw_csv_.is_open()) return;
+
+        // Fixed notation for the ROS receive time keeps sub-millisecond precision
+        // on epoch-sized values; other fields use the default precision set above.
+        raw_csv_ << std::fixed << std::setprecision(6) << receive_time.seconds()
+                 << std::defaultfloat << std::setprecision(10) << ','
+                 << msg.device_timestamp_ms << ','
+                 << static_cast<uint32_t>(msg.flags) << ','
+                 << msg.delta_time << ',' << msg.latency << ','
+                 << msg.vel_x << ',' << msg.vel_y << ',' << msg.vel_z << ','
+                 << msg.vel_z1 << ',' << msg.vel_z2 << ','
+                 << msg.unc_x << ',' << msg.unc_y << ',' << msg.unc_z << ','
+                 << msg.unc_z1 << ',' << msg.unc_z2 << ','
+                 << msg.dist_z << ',' << msg.dist_z1 << ',' << msg.dist_z2 << '\n';
+
+        // Flush periodically so a crash loses at most a few rows.
+        if (sample_count_ % 50 == 0) raw_csv_.flush();
+    }
+
     void rawCallback(const uuv_msgs::msg::KoggerDvlVel::SharedPtr msg)
     {
         try {
@@ -113,6 +160,8 @@ private:
                 if (std::isfinite(dt) && dt > 0.0) intervals_.push_back(dt);
             }
             last_msg_time_ = current_time;
+
+            writeRawRow(current_time, *msg);
 
             // Count occurrences, rather than only retaining unique FLAGS values.
             ++flags_counts_[msg->flags];
@@ -300,6 +349,8 @@ private:
     rclcpp::Time start_time_;
     rclcpp::Time last_msg_time_;
     std::vector<double> intervals_;
+
+    std::ofstream raw_csv_;
 
     std::map<std::string, FieldStats> field_stats_;
     std::map<uint32_t, uint64_t> flags_counts_;

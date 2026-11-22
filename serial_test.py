@@ -4,7 +4,7 @@ import time
 import serial
 
 PORT = "/dev/ttyS0"
-TARGET_BAUD = 115200
+TARGET_BAUD = 921600
 
 # ID_UART BAUDRATE range in the Kogger SBP spec is 9600 ... 921600
 BAUD_RATES = [9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]
