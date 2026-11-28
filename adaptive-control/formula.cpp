@@ -1,7 +1,13 @@
-#include "formula.hpp"  // Formula declarations and Eigen matrix/vector types.
+#include "formula.h"  // Formula declarations and Eigen matrix/vector types.
 #include <cmath>        // std::abs, std::isfinite for later calculations.
 #include <stdexcept>    // std::invalid_argument for later input checks.
-
+#define fps 50;
+#include <Eigen/Dense>
+#include <iostream>
+using namespace std;
+using namespace Eigen;
+using Matrix6d = Matrix <double, 6, 6>;
+using Vector6d = Matrix <double, 6, 1>;
 namespace {
 
 Eigen::Matrix3d skew(const Eigen::Vector3d& a)
@@ -30,13 +36,7 @@ Matrix6d Formula::calc_M_RB(double mass, double Ix, double Iy, double Iz){
     return M_RB;
 }
 
-Formula::Matrix6d Formula::calc_C(
-    double mass,
-    double Ix,
-    double Iy,
-    double Iz,
-    const Vector6d& nu)
-{
+Matrix6d Formula::calc_C_RB(double mass, double Ix, double Iy, double Iz, const Vector6d& nu){
     Matrix6d C = Matrix6d::Zero();
 
     Eigen::Vector3d v_body = nu.head<3>();
@@ -61,14 +61,9 @@ Formula::Matrix6d Formula::calc_C(
     C_RB = C;
     return C;
 }
-Formula::Vector6d Formula::calc_C_mu(
-    double mass,
-    double Ix,
-    double Iy,
-    double Iz,
-    const Vector6d& nu)
-{
-    Matrix6d C = calc_C(mass, Ix, Iy, Iz, nu);
+
+Vector6d Formula::calc_C_mu(double mass, double Ix, double Iy, double Iz, const Vector6d& nu){
+    Matrix6d C = calc_C_RB(mass, Ix, Iy, Iz, nu);
 
     Vector6d cv = C * nu;
 
