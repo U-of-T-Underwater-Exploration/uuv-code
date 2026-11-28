@@ -1,16 +1,20 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>    
 #include <limits>
+#include <map>   
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "geometry_msgs/msg/wrench_stamped.hpp"   
 #include "pwm_msg/msg/thrusters_pwm.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/battery_state.hpp"
 #include "sensor_msgs/msg/range.hpp"
 #include "std_msgs/msg/float32_multi_array.hpp"
+#include "std_srvs/srv/trigger.hpp"     
 #include "uuv_msgs/msg/kogger_dvl_vel.hpp"
 #include "uuv_msgs/msg/safety_status.hpp"
 
@@ -43,6 +47,8 @@ class SafetyMonitor : public rclcpp::Node {
     status_pub_ = this->create_publisher<uuv_msgs::msg::SafetyStatus>(
         "/safety/status", 10);
 
+    command_pub_ = this->create_publisher<std_msgs::msg::Float32MultiArray>("thruster/command", 10);
+
     // ----------------------------------------------------------------
     // subscriptions Delivery settings for sensors: works with both reliable and
     // best-effort publishers.
@@ -71,6 +77,26 @@ class SafetyMonitor : public rclcpp::Node {
     pwm_sub_ = this->create_subscription<pwm_msg::msg::ThrustersPWM>(
         "/pwm/generated", qos,
         std::bind(&SafetyMonitor::pwm_callback, this, std::placeholders::_1));
+
+      cmd_raw_sub_ = this->create_subscription<std_msgs::msg::Float32MultiArray>(
+        "/thruster/command_raw", 10,
+        std::bind(&SafetyMonitor::cmd_raw_callback, this,
+                  std::placeholders::_1));
+
+    input_sub_ = this->create_subscription<uuv_joystick_msgs::msg::UUVCommand>(
+        "/input/command", 10,
+        std::bind(&SafetyMonitor::input_callback, this,
+                  std::placeholders::_1));
+
+    wrench_sub_ = this->create_subscription<geometry_msgs::msg::WrenchStamped>(
+        "/control/wrench", 10,
+        std::bind(&SafetyMonitor::wrench_callback, this,
+                  std::placeholders::_1));
+   
+    state_sub_ = this->create_subscription<nav_msgs::msg::Odometry>(
+        "/state_estimate", qos,
+        std::bind(&SafetyMonitor::state_callback, this,
+                  std::placeholders::_1));
 
     // ---------------------------------------------------------------- timer
     // Every 50 ms (20 Hz): run the checks and publish /safety/status.
