@@ -7,6 +7,7 @@ class Formula {
     public:
         using Matrix6d = Eigen::Matrix<double, 6, 6>;
         using Vector6d = Eigen::Matrix<double, 6, 1>;
+        using Vector3d = Eigen::Matrix<double, 3, 1>;
 
         Matrix6d M_RB = Matrix6d::Zero();
         Matrix6d C_RB = Matrix6d::Zero();
@@ -36,7 +37,7 @@ class Formula {
     double calc_g();*/
 
         Matrix6d calc_M_RB(double mass, double Ix, double Iy, double Iz);
-        Matrix6d calc_M_A(double C_A, double water_density, double volume);
+        Matrix6d calc_M_A(Vector3d C_A, double water_density, double volume);
         Matrix6d calc_M();
     
 
