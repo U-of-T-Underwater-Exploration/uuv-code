@@ -62,12 +62,38 @@ Matrix6d Formula::calc_C_RB(double mass, double Ix, double Iy, double Iz, const 
     return C;
 }
 
+// Added-mass Coriolis matrix built from the generalized fluid momentum.
+Matrix6d Formula::calc_C_A(const Matrix6d& M_A, const Vector6d& nu){
+    if (!M_A.allFinite() || !M_A.isApprox(M_A.transpose(), 1e-10) || !nu.allFinite()) {
+        throw std::invalid_argument("calc_C_A: finite symmetric M_A and finite velocity required");
+    }
+
+    Vector6d added_momentum = M_A * nu;
+    Eigen::Vector3d momentum = added_momentum.head<3>();
+    Eigen::Vector3d angular_momentum = added_momentum.tail<3>();
+    Matrix6d C_A = Matrix6d::Zero();
+    C_A.topRightCorner<3, 3>() = -skew(momentum);
+    C_A.bottomLeftCorner<3, 3>() = -skew(momentum);
+    C_A.bottomRightCorner<3, 3>() = -skew(angular_momentum);
+    return C_A;
+}
+
+Matrix6d Formula::calc_C(double mass, double Ix, double Iy, double Iz,
+                       const Vector6d& nu, const Matrix6d& M_A){
+    if (!std::isfinite(mass) || !std::isfinite(Ix) || !std::isfinite(Iy) ||
+        !std::isfinite(Iz) || mass <= 0.0 || Ix <= 0.0 || Iy <= 0.0 || Iz <= 0.0) {
+        throw std::invalid_argument("calc_C: positive finite mass and inertias required");
+    }
+    Matrix6d added_C = calc_C_A(M_A, nu);
+    Matrix6d rigid_C = calc_C_RB(mass, Ix, Iy, Iz, nu);
+    return rigid_C + added_C;
+}
 Matrix6d Formula::calc_M_A(Vector3d C_A, double water_density, double volume){
     
 }
 
-Vector6d Formula::calc_C_mu(double mass, double Ix, double Iy, double Iz, const Vector6d& nu){
-    Matrix6d C = calc_C_RB(mass, Ix, Iy, Iz, nu);
+Vector6d Formula::calc_C_mu(double mass, double Ix, double Iy, double Iz, const Vector6d& nu, const Matrix6d& M_A){
+    Matrix6d C = calc_C(mass, Ix, Iy, Iz, nu, M_A);
 
     Vector6d cv = C * nu;
 
@@ -85,4 +111,34 @@ Vector6d Formula::calc_g(double W, double B, double theta, double fi, double G[3
     g(4, 0) = (G[2] * W - b[2] * B) * sin(theta) + (G[0] * W - b[0] * B) *cos(theta) * cos(fi);
     g(5, 0) = -(G[0] * W - b[0] * B) * cos(theta) * sin(fi) - (G[1] * W - b[1] * B) * sin(theta);
     return g;
+}
+
+// Diagonal linear + quadratic hydrodynamic damping, without added-mass terms.
+// Rotational entries use moment damping coefficients, not translational drag.
+Matrix6d Formula::calc_D_RB(const Vector6d& nu, const Vector6d& d_linear,
+                          const Vector6d& d_quadratic){
+    if (!nu.allFinite() || !d_linear.allFinite() || !d_quadratic.allFinite() ||
+        (d_linear.array() < 0.0).any() || (d_quadratic.array() < 0.0).any()) {
+        throw std::invalid_argument("calc_D: finite velocity and nonnegative finite coefficients required");
+    }
+
+    Matrix6d D = Matrix6d::Zero();
+    for (int i = 0; i < 6; ++i) {
+        D(i, i) = d_linear(i) + d_quadratic(i) * std::abs(nu(i));
+    }
+
+    D_RB = D;
+    return D;
+}
+
+Matrix6d Formula::calc_D(const Vector6d& nu, const Vector6d& d_linear,
+                       const Vector6d& d_quadratic){
+    return calc_D_RB(nu, d_linear, d_quadratic);
+}
+
+Vector6d Formula::calc_D_mu(const Vector6d& nu, const Vector6d& d_linear,
+                          const Vector6d& d_quadratic){
+    Matrix6d D = calc_D(nu, d_linear, d_quadratic);
+    Vector6d dv = D * nu;
+    return dv;
 }

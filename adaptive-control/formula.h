@@ -26,7 +26,7 @@ class Formula {
     Matrix6d calc_D(const Vector6d& nu, const Vector6d& d_linear,
                     const Vector6d& d_quadratic);
     
-    Vector6d calc_C_mu(double mass, double Ix, double Iy, double Iz, const Vector6d& nu);
+    Vector6d calc_C_mu(double mass, double Ix, double Iy, double Iz, const Vector6d& nu, const Matrix6d& M_A = Matrix6d::Zero());
     Vector6d calc_D_mu(const Vector6d& nu, const Vector6d& d_linear,
                        const Vector6d& d_quadratic);
 
@@ -42,17 +42,21 @@ class Formula {
     
 
         Matrix6d calc_C_RB(double mass, double Ix, double Iy, double Iz, const Vector6d& nu);
-        Matrix6d calc_C_A(double C_A, double water_density, double volume);//need to change input definitions
-        Matrix6d calc_C();
+        // M_A: finite symmetric 6x6 added-mass matrix, not signed derivatives.
+        // Assumes no current; use the same BODY axes and origin as calc_C_RB.
+        Matrix6d calc_C_A(const Matrix6d& M_A, const Vector6d& nu);
+        Matrix6d calc_C(double mass, double Ix, double Iy, double Iz, const Vector6d& nu, const Matrix6d& M_A);
 
-        Matrix6d calc_D_RB(double d_dir, double ro, double C_d_dir, double A_dir, double vel_dir);
+        // Diagonal damping; coefficients ordered as [u,v,w,p,q,r] and nonnegative.
+        Matrix6d calc_D_RB(const Vector6d& nu, const Vector6d& d_linear, const Vector6d& d_quadratic);
         Matrix6d calc_D_A(double C_A, double water_density, double volume);//need to change input fefinitions
-        Matrix6d calc_D(double C_A, double water_density, double volume);
+        Matrix6d calc_D(const Vector6d& nu, const Vector6d& d_linear, const Vector6d& d_quadratic);
+        Vector6d calc_D_mu(const Vector6d& nu, const Vector6d& d_linear, const Vector6d& d_quadratic);
 
         Vector6d calc_g(double W, double B, double theta, double fi, double G[3], double b[3]);
 
 
-        Vector6d Formula::calc_C_mu(double mass, double Ix, double Iy, double Iz, const Vector6d& nu);
+        Vector6d calc_C_mu(double mass, double Ix, double Iy, double Iz, const Vector6d& nu, const Matrix6d& M_A = Matrix6d::Zero());
 };
 
 #endif
